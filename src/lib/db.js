@@ -104,3 +104,41 @@ export const subscribeToOrders = (callback) =>
     .channel('orders-realtime')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, callback)
     .subscribe()
+
+// ── Call requests ────────────────────────────────────────────
+export const insertCallRequest = async (tableRef) => {
+  const { data, error } = await supabase
+    .from('call_requests')
+    .insert({ table_ref: tableRef })
+    .select()
+    .single()
+  if (error) throw error
+  return data
+}
+
+export const fetchPendingCallRequests = async () => {
+  const { data, error } = await supabase
+    .from('call_requests')
+    .select('*')
+    .eq('status', 'pending')
+    .order('created_at', { ascending: false })
+  if (error) throw error
+  return data
+}
+
+export const acknowledgeCallRequest = async (id) => {
+  const { data, error } = await supabase
+    .from('call_requests')
+    .update({ status: 'acknowledged' })
+    .eq('id', id)
+    .select()
+    .single()
+  if (error) throw error
+  return data
+}
+
+export const subscribeToCallRequests = (callback) =>
+  supabase
+    .channel('call-requests-realtime')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'call_requests' }, callback)
+    .subscribe()

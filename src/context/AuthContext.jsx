@@ -1,9 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 
-const DEV_FALLBACK_EMAIL = 'staff@hotel.local'
-const DEV_FALLBACK_PASSWORD = 'Password123!'
-
 // ============================================================
 // AuthContext.jsx
 // ============================================================
@@ -39,14 +36,6 @@ export function AuthProvider({ children }) {
   const [session, setSession] = useState(undefined)
 
   useEffect(() => {
-    const savedFallback = window.localStorage.getItem('hotel-okura-dev-session')
-    if (savedFallback) {
-      try {
-        setSession(JSON.parse(savedFallback))
-        return
-      } catch {}
-    }
-
     // ── 1. Check for an existing session on page load ───────
     // If the user signed in earlier and their token is still
     // valid, this resolves immediately with their session
@@ -78,22 +67,9 @@ export function AuthProvider({ children }) {
   // trigger a sign-in or sign-out without importing supabase directly
 
   const signIn = async (email, password) => {
-    const trimmedEmail = email.trim().toLowerCase()
-    if (trimmedEmail === DEV_FALLBACK_EMAIL && password === DEV_FALLBACK_PASSWORD) {
-      const fallbackSession = {
-        user: { email: trimmedEmail, id: 'dev-staff' },
-        access_token: 'dev-fallback-token',
-        token_type: 'bearer',
-      }
-      window.localStorage.setItem('hotel-okura-dev-session', JSON.stringify(fallbackSession))
-      setSession(fallbackSession)
-      return { error: null }
-    }
-
     try {
       const result = await supabase.auth.signInWithPassword({ email, password })
       if (!result.error) {
-        window.localStorage.removeItem('hotel-okura-dev-session')
         setSession(result.data.session ?? null)
       }
       return result
@@ -104,7 +80,6 @@ export function AuthProvider({ children }) {
   // Returns { error } — Login.jsx checks this for failed attempts
 
   const signOut = async () => {
-    window.localStorage.removeItem('hotel-okura-dev-session')
     setSession(null)
     try {
       await supabase.auth.signOut()

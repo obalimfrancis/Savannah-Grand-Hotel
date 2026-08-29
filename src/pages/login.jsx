@@ -77,18 +77,6 @@ export default function Login() {
           </div>
         )}
 
-        <div style={{
-          background: '#fef3c7',
-          color: '#92400e',
-          fontSize: 12,
-          padding: '10px 12px',
-          borderRadius: 8,
-          marginBottom: '1rem',
-          lineHeight: 1.5,
-        }}>
-          Demo staff access: <strong>staff@hotel.local</strong> / <strong>Password123!</strong>
-        </div>
-
         <form onSubmit={handleSubmit}>
 
           {/* Email field */}

@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useOrders } from '../hooks/useOrders'
-import { updateOrderStatus } from '../lib/db'
+import { useCallRequests } from '../hooks/useCallRequests'
+import { updateOrderStatus, acknowledgeCallRequest } from '../lib/db'
 import { CONFIG, formatPrice, minutesAgo, isToday } from '../lib/supabase'
 import { Topbar, RequireAuth, Spinner, Badge, StatCard, Toast } from '../components/UI'
 
@@ -86,33 +87,133 @@ function OrderCard({ order, onAdvance }) {
 
 // ── Dashboard content (rendered inside RequireAuth) ──────────
 function DashboardContent() {
-  const { orders, loading, newOrderAlert, refresh } = useOrders()
+  const { orders, loading, error, newOrderAlert, refresh } = useOrders()
+  const { calls, newCallAlert, refresh: refreshCalls } = useCallRequests()
   const [filter, setFilter]   = useState('all')
   const [toast, setToast]     = useState(null)
   const [soundOn, setSoundOn] = useState(true)
+  const audioCtxRef = useRef(null)
 
-  // Play a beep and show a toast when a new order arrives
-  useEffect(() => {
-    if (!newOrderAlert) return
-    setToast(`New order #${newOrderAlert.id} from ${newOrderAlert.table_ref}!`)
-    if (soundOn && 'AudioContext' in window) {
-      try {
-        const ctx  = new AudioContext()
+  function getAudioContext() {
+    if (!('AudioContext' in window)) return null
+    if (!audioCtxRef.current) audioCtxRef.current = new AudioContext()
+    return audioCtxRef.current
+  }
+
+  function playAlertBeep(frequency = 880) {
+    const ctx = getAudioContext()
+    if (!ctx) return
+    const ring = () => {
+      // Two short beeps — easier to notice than one, and distinct
+      // from the single confirmation-style beeps elsewhere.
+      ;[0, 0.22].forEach(offset => {
         const osc  = ctx.createOscillator()
         const gain = ctx.createGain()
         osc.connect(gain); gain.connect(ctx.destination)
-        osc.frequency.value = 880; gain.gain.value = 0.15
-        osc.start(); osc.stop(ctx.currentTime + 0.15)
-      } catch (_) {}
+        osc.frequency.value = frequency
+        gain.gain.value = 0.15
+        osc.start(ctx.currentTime + offset)
+        osc.stop(ctx.currentTime + offset + 0.15)
+      })
     }
-  }, [newOrderAlert, soundOn])
+    // Browsers suspend AudioContexts created/left idle without a user
+    // gesture — resume before every play so the beep isn't silently dropped.
+    if (ctx.state === 'suspended') ctx.resume().then(ring).catch(() => {})
+    else ring()
+  }
+
+  // Unlock audio on the first click/keypress anywhere on the page —
+  // required by browser autoplay policy before any sound can play.
+  useEffect(() => {
+    const unlock = () => getAudioContext()?.resume().catch(() => {})
+    document.addEventListener('pointerdown', unlock)
+    document.addEventListener('keydown', unlock)
+    return () => {
+      document.removeEventListener('pointerdown', unlock)
+      document.removeEventListener('keydown', unlock)
+    }
+  }, [])
+
+  // Shared alert path for anything the front desk needs to notice right
+  // away (new orders, call requests): a loud toast, a beep, a flashing
+  // tab title, and — if permitted and the tab isn't focused — a desktop
+  // notification, so staff notice even if they're looking away.
+  function fireFrontDeskAlert(message, { frequency = 880, notifTitle = CONFIG.HOTEL_NAME } = {}) {
+    setToast({ message, urgent: true })
+
+    if (soundOn) playAlertBeep(frequency)
+
+    if (soundOn && document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+      try {
+        new Notification(notifTitle, { body: message })
+      } catch {}
+    }
+
+    if (document.hidden) {
+      const baseTitle = document.title
+      let flashOn = false
+      const flashTimer = window.setInterval(() => {
+        document.title = flashOn ? baseTitle : `${notifTitle} 🔔`
+        flashOn = !flashOn
+      }, 1000)
+      const stop = () => {
+        window.clearInterval(flashTimer)
+        document.title = baseTitle
+        document.removeEventListener('visibilitychange', stop)
+      }
+      document.addEventListener('visibilitychange', stop)
+      window.setTimeout(stop, 6000)
+    }
+  }
+
+  // New order arrived
+  useEffect(() => {
+    if (!newOrderAlert) return
+    fireFrontDeskAlert(
+      `New order #${newOrderAlert.id} from ${newOrderAlert.table_ref}!`,
+      { frequency: 880, notifTitle: `🔔 New order — ${CONFIG.HOTEL_NAME}` }
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newOrderAlert])
+
+  // Guest requested a call — same alert path, a lower/distinct tone so
+  // staff can tell the two apart without looking at the screen.
+  useEffect(() => {
+    if (!newCallAlert) return
+    fireFrontDeskAlert(
+      `📞 ${newCallAlert.table_ref} requested a call!`,
+      { frequency: 587, notifTitle: `📞 Call request — ${CONFIG.HOTEL_NAME}` }
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newCallAlert])
+
+  // "Alerts on" is a real user gesture — the right place to ask for
+  // desktop-notification permission (browsers won't grant it otherwise).
+  function toggleSound() {
+    setSoundOn(s => {
+      const next = !s
+      if (next && 'Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission()
+      }
+      return next
+    })
+  }
 
   async function advance(id, newStatus) {
     try {
       await updateOrderStatus(id, newStatus)
       refresh()
     } catch {
-      setToast('Could not update order. Please try again.')
+      setToast({ message: 'Could not update order. Please try again.' })
+    }
+  }
+
+  async function handleAcknowledgeCall(id) {
+    try {
+      await acknowledgeCallRequest(id)
+      refreshCalls()
+    } catch {
+      setToast({ message: 'Could not update call request. Please try again.' })
     }
   }
 
@@ -149,6 +250,51 @@ function DashboardContent() {
 
       <div style={{ padding: '1.25rem', maxWidth: 1200, margin: '0 auto' }}>
 
+        {/* Error banner — shown when orders couldn't be loaded */}
+        {error && (
+          <div style={{
+            background: '#fee2e2', color: '#991b1b',
+            fontSize: 13, padding: '10px 12px', borderRadius: 8,
+            marginBottom: '1.25rem',
+          }}>
+            Couldn't load orders: {error.message || 'unknown error'}. Check your connection and try refreshing.
+          </div>
+        )}
+
+        {/* Call requests — guests tapping "Request a call" on the menu */}
+        {calls.length > 0 && (
+          <div style={{
+            background: '#eff6ff', border: '1px solid #bfdbfe',
+            borderRadius: 12, padding: '12px 14px', marginBottom: '1.25rem',
+          }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: '#1e40af', marginBottom: 8 }}>
+              📞 {calls.length} call request{calls.length !== 1 ? 's' : ''} waiting
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {calls.map(call => (
+                <div key={call.id} style={{
+                  display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                  fontSize: 13, color: '#1e3a8a',
+                }}>
+                  <span>
+                    {call.table_ref} · {minutesAgo(call.created_at) < 1 ? 'just now' : `${minutesAgo(call.created_at)} min ago`}
+                  </span>
+                  <button
+                    onClick={() => handleAcknowledgeCall(call.id)}
+                    style={{
+                      background: '#1d4ed8', color: '#fff', border: 'none',
+                      borderRadius: 6, padding: '4px 10px',
+                      fontSize: 12, fontWeight: 600, cursor: 'pointer',
+                    }}
+                  >
+                    Mark handled
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Stats row */}
         <div style={{
           display: 'grid',
@@ -178,7 +324,7 @@ function DashboardContent() {
             </button>
           ))}
           <button
-            onClick={() => setSoundOn(s => !s)}
+            onClick={toggleSound}
             style={{
               marginLeft: 'auto', fontSize: 12, color: '#6b6b6b',
               background: 'none', border: 'none', cursor: 'pointer',
@@ -236,7 +382,7 @@ function DashboardContent() {
 
       </div>
 
-      {toast && <Toast message={toast} onDone={() => setToast(null)} />}
+      {toast && <Toast message={toast.message} urgent={toast.urgent} onDone={() => setToast(null)} />}
     </div>
   )
 }

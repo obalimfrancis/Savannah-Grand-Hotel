@@ -45,6 +45,14 @@ create table if not exists order_items (
   quantity     int  default 1
 );
 
+create table if not exists call_requests (
+  id         serial primary key,
+  table_ref  text not null,
+  status     text default 'pending'
+               check (status in ('pending', 'acknowledged')),
+  created_at timestamptz default now()
+);
+
 -- Seed categories
 insert into categories (name, emoji, sort_order) values
   ('Breakfast', '🥞', 1),
@@ -67,19 +75,22 @@ insert into menu_items (name, description, price, category_id, available, is_pop
   ('Vanilla ice cream',   'Two scoops, wafer, chocolate drizzle',      14000, 4, true,  false, true,  '2m',  220, 'https://images.unsplash.com/photo-1563805042-7684c019e1cb?w=600&q=80');
 
 -- Row Level Security
-alter table categories  enable row level security;
-alter table menu_items  enable row level security;
-alter table orders      enable row level security;
-alter table order_items enable row level security;
+alter table categories     enable row level security;
+alter table menu_items     enable row level security;
+alter table orders         enable row level security;
+alter table order_items    enable row level security;
+alter table call_requests  enable row level security;
 
-create policy "public read categories"     on categories  for select using (true);
-create policy "public read menu items"     on menu_items  for select using (true);
-create policy "public insert orders"       on orders      for insert with check (true);
-create policy "public insert order_items"  on order_items for insert with check (true);
-create policy "staff all categories"       on categories  for all using (auth.role() = 'authenticated');
-create policy "staff all menu items"       on menu_items  for all using (auth.role() = 'authenticated');
-create policy "staff all orders"           on orders      for all using (auth.role() = 'authenticated');
-create policy "staff all order_items"      on order_items for all using (auth.role() = 'authenticated');
+create policy "public read categories"     on categories     for select using (true);
+create policy "public read menu items"     on menu_items     for select using (true);
+create policy "public insert orders"       on orders         for insert with check (true);
+create policy "public insert order_items"  on order_items    for insert with check (true);
+create policy "public insert call requests" on call_requests for insert with check (true);
+create policy "staff all categories"       on categories     for all using (auth.role() = 'authenticated');
+create policy "staff all menu items"       on menu_items     for all using (auth.role() = 'authenticated');
+create policy "staff all orders"           on orders         for all using (auth.role() = 'authenticated');
+create policy "staff all order_items"      on order_items    for all using (auth.role() = 'authenticated');
+create policy "staff all call requests"    on call_requests  for all using (auth.role() = 'authenticated');
 
 create or replace function set_updated_at()
 returns trigger language plpgsql as $$

@@ -25,6 +25,7 @@ import { fetchOrders, subscribeToOrders } from '../lib/db'
 export function useOrders() {
   const [orders,        setOrders]        = useState([])
   const [loading,       setLoading]       = useState(true)
+  const [error,         setError]         = useState(null)
   const [newOrderAlert, setNewOrderAlert] = useState(null)
 
   // useCallback so the function reference stays stable across
@@ -32,13 +33,18 @@ export function useOrders() {
   const refresh = useCallback(async () => {
     const data = await fetchOrders()
     setOrders(data)
+    setError(null)
   }, [])
 
   useEffect(() => {
 
     // ── 1. Initial data load ────────────────────────────────
     fetchOrders()
-      .then(setOrders)
+      .then(data => { setOrders(data); setError(null) })
+      .catch(err => {
+        console.error(err)
+        setError(err)
+      })
       .finally(() => setLoading(false))
 
     // ── 2. Realtime subscription ────────────────────────────
@@ -47,7 +53,13 @@ export function useOrders() {
     // We re-fetch the full list each time so line items (which
     // live in a separate table) are always included.
     const channel = subscribeToOrders(async (payload) => {
-      await refresh()
+      try {
+        await refresh()
+      } catch (err) {
+        console.error(err)
+        setError(err)
+        return
+      }
 
       // If it's a brand-new order, set the alert so Dashboard
       // can show a notification and play a sound
@@ -65,5 +77,5 @@ export function useOrders() {
 
   }, [refresh]) // refresh is stable so this only runs on mount
 
-  return { orders, loading, refresh, newOrderAlert }
+  return { orders, loading, error, refresh, newOrderAlert }
 }

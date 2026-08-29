@@ -69,10 +69,12 @@ export function useMenuItems() {
       })
       .catch(err => {
         console.error(err)
+        // Still fall back to demo data so the page stays usable, but keep
+        // the error so callers can tell the guest/staff this isn't live data.
         const fallbackCats = FALLBACK_CATEGORIES
         setCategories(fallbackCats)
         setItems(mapFallbackItems(fallbackCats))
-        setError(null)
+        setError(err)
       })
       .finally(() => setLoading(false))
   }, []) // empty array — runs once on mount only
@@ -87,7 +89,7 @@ export function useMenuItems() {
       .catch(err => {
         console.error(err)
         setItems(mapFallbackItems(categories))
-        setError(null)
+        setError(err)
       })
 
   return { items, setItems, categories, loading, error, refreshItems }

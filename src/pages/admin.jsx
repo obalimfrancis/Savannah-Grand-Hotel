@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useMenuItems } from '../hooks/useMenuItems'
 import { insertMenuItem, updateMenuItem, deleteMenuItem, seedMenuItems } from '../lib/db'
 import { CONFIG, formatPrice } from '../lib/supabase'
@@ -18,16 +18,22 @@ function ItemForm({ item, categories, onSave, onCancel, onDelete }) {
   async function handleSave() {
     if (!name || !price) return
     setSaving(true)
-    await onSave({
-      name,
-      price:         parseInt(price),
-      category_id:   parseInt(catId),
-      description:   desc || null,
-      is_vegetarian: veg,
-      is_popular:    popular,
-      is_chefs_pick: chef,
-    })
-    setSaving(false)
+    try {
+      await onSave({
+        name,
+        price:         parseInt(price),
+        category_id:   parseInt(catId),
+        description:   desc || null,
+        is_vegetarian: veg,
+        is_popular:    popular,
+        is_chefs_pick: chef,
+      })
+    } finally {
+      // Always clears the button back from "Saving…", even if onSave
+      // threw (e.g. the request failed) — the caller is responsible
+      // for surfacing the error itself.
+      setSaving(false)
+    }
   }
 
   return (
@@ -125,38 +131,54 @@ function AdminContent() {
 
   // Toggle availability on/off
   async function handleToggle(item, available) {
-    const updated = await updateMenuItem(item.id, { available })
-    setItems(prev => prev.map(i => i.id === item.id ? { ...i, ...updated } : i))
-    setToast(`"${item.name}" marked ${available ? 'available' : 'unavailable'}`)
+    try {
+      const updated = await updateMenuItem(item.id, { available })
+      setItems(prev => prev.map(i => i.id === item.id ? { ...i, ...updated } : i))
+      setToast(`"${item.name}" marked ${available ? 'available' : 'unavailable'}`)
+    } catch (error) {
+      setToast(error?.message || 'Could not update availability')
+    }
   }
 
   // Save edits to an existing item
   async function handleSaveEdit(id, fields) {
-    const updated = await updateMenuItem(id, fields)
-    const cat = categories.find(c => c.id === fields.category_id)
-    setItems(prev => prev.map(i =>
-      i.id === id ? { ...i, ...updated, categories: cat } : i
-    ))
-    setEditingId(null)
-    setToast(`"${fields.name}" saved`)
+    try {
+      const updated = await updateMenuItem(id, fields)
+      const cat = categories.find(c => c.id === fields.category_id)
+      setItems(prev => prev.map(i =>
+        i.id === id ? { ...i, ...updated, categories: cat } : i
+      ))
+      setEditingId(null)
+      setToast(`"${fields.name}" saved`)
+    } catch (error) {
+      setToast(error?.message || 'Could not save changes')
+    }
   }
 
   // Add a brand new item
   async function handleSaveNew(fields) {
-    const saved = await insertMenuItem({ ...fields, available: true })
-    const cat = categories.find(c => c.id === fields.category_id)
-    setItems(prev => [...prev, { ...saved, categories: cat }])
-    setAddingNew(false)
-    setToast(`"${fields.name}" added to the menu`)
+    try {
+      const saved = await insertMenuItem({ ...fields, available: true })
+      const cat = categories.find(c => c.id === fields.category_id)
+      setItems(prev => [...prev, { ...saved, categories: cat }])
+      setAddingNew(false)
+      setToast(`"${fields.name}" added to the menu`)
+    } catch (error) {
+      setToast(error?.message || 'Could not add item')
+    }
   }
 
   // Delete an item after confirmation
   async function handleDelete(item) {
     if (!window.confirm(`Delete "${item.name}"? This cannot be undone.`)) return
-    await deleteMenuItem(item.id)
-    setItems(prev => prev.filter(i => i.id !== item.id))
-    setEditingId(null)
-    setToast(`"${item.name}" deleted`)
+    try {
+      await deleteMenuItem(item.id)
+      setItems(prev => prev.filter(i => i.id !== item.id))
+      setEditingId(null)
+      setToast(`"${item.name}" deleted`)
+    } catch (error) {
+      setToast(error?.message || 'Could not delete item')
+    }
   }
 
   async function handleSeedDemoItems() {
@@ -276,7 +298,7 @@ function AdminContent() {
             </thead>
             <tbody>
               {items.map(item => (
-                <>
+                <Fragment key={item.id}>
                   {/* Item row */}
                   <tr
                     key={item.id}
@@ -343,7 +365,7 @@ function AdminContent() {
                       </td>
                     </tr>
                   )}
-                </>
+                </Fragment>
               ))}
             </tbody>
           </table>

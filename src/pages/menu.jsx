@@ -2,44 +2,55 @@ import { useState, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useMenuItems } from '../hooks/useMenuItems'
 import { useCart } from '../context/CartContext'
-import { insertOrder } from '../lib/db'
+import { insertOrder, insertCallRequest } from '../lib/db'
 import { CONFIG, formatPrice } from '../lib/supabase'
 import { Spinner, Toast } from '../components/UI'
 
-// ── Small pill badge shown on each card ──────────────────────
-function Pill({ label, color, bg }) {
+// ── Theme — lifted from the printed in-room dining menu ───────
+// (deep navy + gold, black type, understated small-caps tags)
+const THEME = {
+  navy:     '#0f2c56',
+  navyDeep: '#0a2040',
+  gold:     '#d6a445',
+  goldDeep: '#b8862c',
+  cream:    '#f8f7f3',
+  text:     '#1a1a1a',
+  muted:    '#6b7280',
+  divider:  '#e5e7eb',
+  tagBlue:  '#2f5fa8',
+}
+
+// ── Dietary / label tags — small-caps text joined by "·", the way
+// the printed menu marks "V · POPULAR" rather than colored pills ──
+function DietaryTags({ item }) {
+  const tags = []
+  if (item.is_vegetarian)  tags.push('V')
+  if (item.is_gluten_free) tags.push('GF')
+  if (item.is_chefs_pick)  tags.push("Chef's Pick")
+  if (item.is_new)         tags.push('New')
+  if (item.is_popular)     tags.push('Popular')
+
+  if (!tags.length) return null
+
   return (
-    <span style={{
-      display: 'inline-block',
-      fontSize: 11,
-      fontWeight: 600,
-      padding: '3px 8px',
-      borderRadius: 20,
-      background: bg,
-      color: color,
-      marginRight: 4,
-      marginTop: 4,
+    <div style={{
+      fontSize: 11, fontWeight: 700, color: THEME.tagBlue,
+      textTransform: 'uppercase', letterSpacing: '.4px',
+      marginBottom: 10,
     }}>
-      {label}
-    </span>
+      {tags.join('  ·  ')}
+    </div>
   )
 }
 
 // ── Individual menu item card ─────────────────────────────────
 function MenuCard({ item, onAdd }) {
-  const pills = []
-  if (item.is_vegetarian)  pills.push({ label: 'Vegetarian',          bg: '#e6f9f0', color: '#0a7c4e' })
-  if (item.is_popular)     pills.push({ label: '⭐ Popular',           bg: '#fff4e0', color: '#b45309' })
-  if (item.is_chefs_pick)  pills.push({ label: "Chef's Special",      bg: '#f3e8ff', color: '#7c3aed' })
-  if (item.is_new)         pills.push({ label: '✦ New',               bg: '#e0f2fe', color: '#0369a1' })
-  if (item.is_gluten_free) pills.push({ label: 'Gluten-Free Option',  bg: '#fef9c3', color: '#854d0e' })
-
   return (
     <div style={{
       background: '#fff',
       borderRadius: 16,
       overflow: 'hidden',
-      boxShadow: '0 1px 4px rgba(0,0,0,.08)',
+      boxShadow: '0 1px 4px rgba(15,44,86,.08)',
       opacity: item.available ? 1 : 0.5,
       pointerEvents: item.available ? 'auto' : 'none',
       display: 'flex',
@@ -47,7 +58,7 @@ function MenuCard({ item, onAdd }) {
     }}>
 
       {/* ── Photo area ── */}
-      <div style={{ position: 'relative', height: 180, background: '#f0ede6', flexShrink: 0 }}>
+      <div style={{ position: 'relative', height: 180, background: '#eef1f5', flexShrink: 0 }}>
         {item.image_url ? (
           <img
             src={item.image_url}
@@ -64,35 +75,11 @@ function MenuCard({ item, onAdd }) {
           </div>
         )}
 
-        {/* Popular badge overlaid on photo */}
-        {item.is_popular && (
-          <div style={{
-            position: 'absolute', top: 12, left: 12,
-            background: '#e67e22', color: '#fff',
-            fontSize: 11, fontWeight: 700,
-            padding: '4px 10px', borderRadius: 20,
-          }}>
-            ⭐ Popular
-          </div>
-        )}
-
-        {/* New badge — only shown if not already showing Popular */}
-        {item.is_new && !item.is_popular && (
-          <div style={{
-            position: 'absolute', top: 12, left: 12,
-            background: '#0f766e', color: '#fff',
-            fontSize: 11, fontWeight: 700,
-            padding: '4px 10px', borderRadius: 20,
-          }}>
-            ✦ New
-          </div>
-        )}
-
         {/* Unavailable overlay */}
         {!item.available && (
           <div style={{
             position: 'absolute', inset: 0,
-            background: 'rgba(0,0,0,.45)',
+            background: 'rgba(10,32,64,.55)',
             display: 'flex', alignItems: 'center',
             justifyContent: 'center',
             color: '#fff', fontWeight: 600, fontSize: 14,
@@ -107,22 +94,17 @@ function MenuCard({ item, onAdd }) {
         padding: '14px 14px 12px',
         flex: 1, display: 'flex', flexDirection: 'column',
       }}>
-        <div style={{ fontSize: 15, fontWeight: 700, color: '#1c1c1c', marginBottom: 4 }}>
+        <div style={{ fontSize: 15, fontWeight: 700, color: THEME.text, marginBottom: 4 }}>
           {item.name}
         </div>
         <div style={{
-          fontSize: 12, color: '#6b6b6b',
+          fontSize: 12, color: THEME.muted,
           lineHeight: 1.5, marginBottom: 8, flex: 1,
         }}>
           {item.description}
         </div>
 
-        {/* Dietary / label pills */}
-        {pills.length > 0 && (
-          <div style={{ marginBottom: 10 }}>
-            {pills.map(p => <Pill key={p.label} {...p} />)}
-          </div>
-        )}
+        <DietaryTags item={item} />
 
         {/* Price row */}
         <div style={{
@@ -130,7 +112,7 @@ function MenuCard({ item, onAdd }) {
           justifyContent: 'space-between', marginTop: 'auto',
         }}>
           <div>
-            <div style={{ fontSize: 18, fontWeight: 800, color: '#1c1c1c' }}>
+            <div style={{ fontSize: 18, fontWeight: 800, color: THEME.text }}>
               {formatPrice(item.price)}
             </div>
             <div style={{
@@ -147,11 +129,11 @@ function MenuCard({ item, onAdd }) {
               onClick={() => onAdd(item)}
               style={{
                 width: 38, height: 38, borderRadius: '50%',
-                background: '#e67e22', color: '#fff',
-                border: 'none', fontSize: 24,
+                background: THEME.gold, color: THEME.navyDeep,
+                border: 'none', fontSize: 24, fontWeight: 700,
                 cursor: 'pointer',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                boxShadow: '0 2px 8px rgba(230,126,34,.4)',
+                boxShadow: '0 2px 8px rgba(214,164,69,.45)',
                 flexShrink: 0,
               }}
             >
@@ -162,6 +144,22 @@ function MenuCard({ item, onAdd }) {
       </div>
     </div>
   )
+}
+
+// Grid layout shared by the flat view and each grouped section
+const gridStyle = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+  gap: 16,
+}
+
+// Section heading style — bold navy caps + underline, echoing the
+// printed menu's "BREAKFAST / MAINS / DRINKS" section headers
+const sectionHeadingStyle = {
+  fontSize: 13, fontWeight: 800, color: THEME.navy,
+  textTransform: 'uppercase', letterSpacing: '1px',
+  paddingBottom: 8, marginBottom: 14,
+  borderBottom: `2px solid ${THEME.navy}`,
 }
 
 // ── Main Menu page ───────────────────────────────────────────
@@ -183,6 +181,7 @@ export default function Menu() {
   const [orderId,    setOrderId]    = useState(null)
   const [toast,      setToast]      = useState(null)
   const [callSent,   setCallSent]   = useState(false)
+  const [callSending, setCallSending] = useState(false)
 
   // Filter by active tab and/or search query
   const visibleItems = useMemo(() => {
@@ -199,6 +198,20 @@ export default function Menu() {
     }
     return filtered
   }, [items, activeTab, search])
+
+  // Browsing "All Items" with no search — group into sections by
+  // category (in menu order) instead of one flat grid, matching the
+  // printed menu's BREAKFAST / MAINS / DRINKS / DESSERTS layout.
+  const isGroupedView = activeTab === null && !search.trim()
+  const groupedSections = useMemo(() => {
+    if (!isGroupedView) return null
+    return categories
+      .map(cat => ({
+        category: cat,
+        items: items.filter(i => i.categories?.name === cat.name),
+      }))
+      .filter(section => section.items.length > 0)
+  }, [isGroupedView, categories, items])
 
   function handleAdd(item) {
     addItem(item)
@@ -220,87 +233,109 @@ export default function Menu() {
     }
   }
 
-  function handleRequestCall() {
-    setCallSent(true)
-    setToast('Front desk notified — we will call you shortly.')
+  async function handleRequestCall() {
+    if (callSent || callSending) return
+    setCallSending(true)
+    try {
+      await insertCallRequest(tableRef)
+      setCallSent(true)
+      setToast('Front desk notified — we will call you shortly.')
+    } catch {
+      setToast("Couldn't reach the front desk — please try again or visit reception.")
+    } finally {
+      setCallSending(false)
+    }
   }
 
   if (loading) return <Spinner />
-  if (error) return (
-    <p style={{ padding: '2rem', textAlign: 'center', color: '#999' }}>
-      Menu unavailable. Please ask a staff member.
-    </p>
-  )
 
   return (
     <div style={{
-      background: '#f5f3ef',
+      background: THEME.cream,
       minHeight: '100vh',
       fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
     }}>
 
       {/* ── Top navigation bar ── */}
+      {/* Only two items ever share this row (brand, cart) — the table/room
+          location is folded into the subtitle instead of a third competing
+          pill, so it can never get pushed off-screen on narrow phones. */}
       <div style={{
-        background: '#fff',
+        background: THEME.navy,
         padding: '14px 16px',
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        borderBottom: '1px solid #f0ede6',
+        gap: 12,
         position: 'sticky', top: 0, zIndex: 30,
       }}>
-        {/* Hotel brand */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        {/* Hotel brand + location — flex:1 + minWidth:0 makes this side
+            the one that yields (truncating via ellipsis); the icon is
+            pinned at 36px and the cart button (below) never shrinks. */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
           <div style={{
             width: 36, height: 36, borderRadius: 10,
-            background: '#e67e22',
+            background: THEME.gold, flexShrink: 0,
             display: 'flex', alignItems: 'center',
             justifyContent: 'center', fontSize: 18,
           }}>
             🏨
           </div>
-          <div>
-            <div style={{ fontSize: 14, fontWeight: 700, color: '#1c1c1c', lineHeight: 1.2 }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{
+              fontSize: 14, fontWeight: 700, color: '#fff', lineHeight: 1.2,
+              whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+            }}>
               {CONFIG.HOTEL_NAME}
             </div>
-            <div style={{ fontSize: 11, color: '#9ca3af' }}>Room Service</div>
+            <div style={{
+              fontSize: 11, color: THEME.gold, letterSpacing: '.4px',
+              whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+            }}>
+              📍 {tableRef}
+            </div>
           </div>
-        </div>
-
-        {/* Location pill */}
-        <div style={{
-          background: '#f5f3ef', borderRadius: 20,
-          padding: '6px 14px',
-          display: 'flex', alignItems: 'center', gap: 6,
-          fontSize: 13, fontWeight: 500, color: '#374151',
-        }}>
-          📍 {tableRef}
         </div>
 
         {/* Cart button */}
         <button
           onClick={() => totalQty > 0 && setSheetOpen(true)}
           style={{
-            background: '#e67e22', color: '#fff',
+            background: THEME.gold, color: THEME.navyDeep,
             border: 'none', borderRadius: 20,
             padding: '8px 16px',
-            fontSize: 13, fontWeight: 600,
+            fontSize: 13, fontWeight: 700,
             cursor: totalQty > 0 ? 'pointer' : 'default',
             opacity: totalQty > 0 ? 1 : 0.55,
             display: 'flex', alignItems: 'center', gap: 6,
+            flexShrink: 0, whiteSpace: 'nowrap',
           }}
         >
           🛒 Cart{totalQty > 0 ? ` (${totalQty})` : ''}
         </button>
       </div>
 
+      {/* Gold accent line beneath the header */}
+      <div style={{ height: 3, background: THEME.gold }} />
+
+      {/* Shown when the live menu couldn't be loaded — guests still see
+          the demo menu below, but staff should know it isn't live data */}
+      {error && (
+        <div style={{
+          background: '#fef3c7', color: '#92400e',
+          fontSize: 12, padding: '8px 16px', textAlign: 'center',
+        }}>
+          Showing a sample menu — live menu is temporarily unavailable.
+        </div>
+      )}
+
       {/* ── Search bar ── */}
       <div style={{
         padding: '12px 16px',
         background: '#fff',
-        borderBottom: '1px solid #f0ede6',
+        borderBottom: `1px solid ${THEME.divider}`,
       }}>
         <div style={{
           display: 'flex', alignItems: 'center', gap: 10,
-          background: '#f5f3ef', borderRadius: 30,
+          background: THEME.cream, borderRadius: 30,
           padding: '10px 16px',
         }}>
           <span style={{ fontSize: 16, color: '#9ca3af' }}>🔍</span>
@@ -332,7 +367,7 @@ export default function Menu() {
       <div style={{
         display: 'flex', gap: 8, overflowX: 'auto',
         padding: '12px 16px', background: '#fff',
-        scrollbarWidth: 'none', borderBottom: '1px solid #f0ede6',
+        scrollbarWidth: 'none', borderBottom: `1px solid ${THEME.divider}`,
       }}>
         {/* All items pill */}
         <button
@@ -341,8 +376,8 @@ export default function Menu() {
             flex: '0 0 auto', padding: '8px 16px',
             borderRadius: 30, fontSize: 13, fontWeight: 600,
             border: 'none', cursor: 'pointer',
-            background: activeTab === null ? '#e67e22' : '#f5f3ef',
-            color:      activeTab === null ? '#fff'    : '#374151',
+            background: activeTab === null ? THEME.gold : THEME.cream,
+            color:      activeTab === null ? THEME.navyDeep : '#374151',
             display: 'flex', alignItems: 'center', gap: 6,
             whiteSpace: 'nowrap',
           }}
@@ -361,15 +396,15 @@ export default function Menu() {
                 flex: '0 0 auto', padding: '8px 16px',
                 borderRadius: 30, fontSize: 13, fontWeight: 600,
                 border: 'none', cursor: 'pointer',
-                background: isActive ? '#e67e22' : '#f5f3ef',
-                color:      isActive ? '#fff'    : '#374151',
+                background: isActive ? THEME.gold : THEME.cream,
+                color:      isActive ? THEME.navyDeep : '#374151',
                 display: 'flex', alignItems: 'center', gap: 6,
                 whiteSpace: 'nowrap',
               }}
             >
               {cat.emoji} {cat.name}
               <span style={{
-                background: isActive ? 'rgba(255,255,255,.3)' : 'rgba(0,0,0,.1)',
+                background: isActive ? 'rgba(10,32,64,.15)' : 'rgba(0,0,0,.1)',
                 borderRadius: 10, padding: '1px 7px', fontSize: 11,
               }}>
                 {count}
@@ -382,29 +417,36 @@ export default function Menu() {
       {/* ── Item count + Request a call ── */}
       <div style={{
         padding: '12px 16px',
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+        display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
       }}>
-        <span style={{ fontSize: 13, color: '#6b6b6b', fontWeight: 500 }}>
+        {/* flex:1 + minWidth:0 makes this side yield (truncate) first —
+            the call button next to it is pinned to its full width. */}
+        <span style={{
+          fontSize: 13, color: THEME.muted, fontWeight: 500,
+          flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+        }}>
           {visibleItems.length} item{visibleItems.length !== 1 ? 's' : ''} available
         </span>
         <button
           onClick={handleRequestCall}
-          disabled={callSent}
+          disabled={callSent || callSending}
           style={{
             background: callSent ? '#d1fae5' : '#fff',
-            border: '1px solid ' + (callSent ? '#6ee7b7' : '#e5e7eb'),
+            border: '1px solid ' + (callSent ? '#6ee7b7' : THEME.divider),
             borderRadius: 20, padding: '6px 14px',
             fontSize: 12, fontWeight: 600,
-            color: callSent ? '#065f46' : '#374151',
-            cursor: callSent ? 'default' : 'pointer',
+            color: callSent ? '#065f46' : THEME.navy,
+            cursor: callSent || callSending ? 'default' : 'pointer',
+            opacity: callSending ? 0.7 : 1,
             display: 'flex', alignItems: 'center', gap: 5,
+            flexShrink: 0, whiteSpace: 'nowrap',
           }}
         >
-          {callSent ? '✓ Front desk notified' : '📞 Request a call'}
+          {callSent ? '✓ Front desk notified' : callSending ? 'Notifying…' : '📞 Request a call'}
         </button>
       </div>
 
-      {/* ── Menu card grid ── */}
+      {/* ── Menu items ── */}
       <div style={{ padding: '0 16px 120px' }}>
         {visibleItems.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '3rem 0', color: '#9ca3af' }}>
@@ -413,12 +455,21 @@ export default function Menu() {
               No items found. Try a different search or category.
             </p>
           </div>
+        ) : isGroupedView ? (
+          groupedSections.map(section => (
+            <div key={section.category.id} style={{ marginBottom: 28 }}>
+              <div style={sectionHeadingStyle}>
+                {section.category.emoji} {section.category.name}
+              </div>
+              <div style={gridStyle}>
+                {section.items.map(item => (
+                  <MenuCard key={item.id} item={item} onAdd={handleAdd} />
+                ))}
+              </div>
+            </div>
+          ))
         ) : (
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
-            gap: 16,
-          }}>
+          <div style={gridStyle}>
             {visibleItems.map(item => (
               <MenuCard key={item.id} item={item} onAdd={handleAdd} />
             ))}
@@ -432,15 +483,15 @@ export default function Menu() {
           onClick={() => setSheetOpen(true)}
           style={{
             position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 40,
-            background: '#e67e22', color: '#fff',
+            background: THEME.navy, color: '#fff',
             padding: '16px 20px', cursor: 'pointer',
             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            boxShadow: '0 -4px 20px rgba(0,0,0,.15)',
+            boxShadow: '0 -4px 20px rgba(0,0,0,.25)',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <div style={{
-              background: 'rgba(255,255,255,.25)',
+              background: 'rgba(255,255,255,.15)',
               borderRadius: 8, padding: '2px 8px',
               fontSize: 13, fontWeight: 700,
             }}>
@@ -448,7 +499,7 @@ export default function Menu() {
             </div>
             <span style={{ fontSize: 14, fontWeight: 600 }}>View your order</span>
           </div>
-          <span style={{ fontSize: 15, fontWeight: 700 }}>
+          <span style={{ fontSize: 15, fontWeight: 700, color: THEME.gold }}>
             {formatPrice(totalPrice)}
           </span>
         </div>
@@ -460,7 +511,7 @@ export default function Menu() {
           onClick={e => { if (e.target === e.currentTarget) setSheetOpen(false) }}
           style={{
             position: 'fixed', inset: 0, zIndex: 50,
-            background: 'rgba(0,0,0,.5)',
+            background: 'rgba(10,32,64,.55)',
             display: 'flex', alignItems: 'flex-end',
           }}
         >
@@ -475,7 +526,7 @@ export default function Menu() {
             {/* Drag handle */}
             <div style={{
               width: 40, height: 4, borderRadius: 2,
-              background: '#e5e7eb', margin: '0 auto 20px',
+              background: THEME.divider, margin: '0 auto 20px',
             }} />
 
             {!orderId ? (
@@ -485,7 +536,7 @@ export default function Menu() {
                   display: 'flex', justifyContent: 'space-between',
                   alignItems: 'center', marginBottom: 20,
                 }}>
-                  <h2 style={{ fontSize: 18, fontWeight: 700 }}>Your order</h2>
+                  <h2 style={{ fontSize: 18, fontWeight: 700, color: THEME.navy }}>Your order</h2>
                   <span style={{ fontSize: 12, color: '#9ca3af' }}>{tableRef}</span>
                 </div>
 
@@ -494,13 +545,13 @@ export default function Menu() {
                   <div key={item.id} style={{
                     display: 'flex', alignItems: 'center', gap: 12,
                     padding: '12px 0',
-                    borderBottom: '1px solid #f5f3ef',
+                    borderBottom: `1px solid ${THEME.cream}`,
                   }}>
                     <div style={{ flex: 1 }}>
                       <div style={{ fontSize: 14, fontWeight: 600 }}>
                         {item.name}
                       </div>
-                      <div style={{ fontSize: 13, color: '#6b6b6b', marginTop: 2 }}>
+                      <div style={{ fontSize: 13, color: THEME.muted, marginTop: 2 }}>
                         {formatPrice(item.price)} each
                       </div>
                     </div>
@@ -541,7 +592,7 @@ export default function Menu() {
                 <div style={{
                   display: 'flex', justifyContent: 'space-between',
                   padding: '16px 0',
-                  borderTop: '2px solid #f5f3ef',
+                  borderTop: `2px solid ${THEME.cream}`,
                   marginTop: 4,
                   fontSize: 16, fontWeight: 700,
                 }}>
@@ -564,7 +615,7 @@ export default function Menu() {
                     placeholder="E.g. no onions, extra sauce, allergies…"
                     style={{
                       width: '100%', padding: '10px 14px',
-                      border: '1.5px solid #e5e7eb',
+                      border: `1.5px solid ${THEME.divider}`,
                       borderRadius: 12, fontSize: 14, outline: 'none',
                     }}
                   />
@@ -572,35 +623,36 @@ export default function Menu() {
 
                 {/* Request a call card */}
                 <div style={{
-                  background: '#eff6ff',
-                  border: '1px solid #bfdbfe',
+                  background: THEME.cream,
+                  border: `1px solid ${THEME.divider}`,
                   borderRadius: 12, padding: '12px 14px',
                   marginBottom: 16,
                   display: 'flex', alignItems: 'center', gap: 12,
                 }}>
                   <span style={{ fontSize: 22 }}>📞</span>
                   <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: 13, fontWeight: 600, color: '#1e40af' }}>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: THEME.navy }}>
                       Need to speak to someone?
                     </div>
-                    <div style={{ fontSize: 12, color: '#3b82f6', marginTop: 1 }}>
+                    <div style={{ fontSize: 12, color: THEME.muted, marginTop: 1 }}>
                       We'll call your room shortly.
                     </div>
                   </div>
                   <button
                     onClick={handleRequestCall}
-                    disabled={callSent}
+                    disabled={callSent || callSending}
                     style={{
-                      background: callSent ? '#d1fae5' : '#1d4ed8',
+                      background: callSent ? '#d1fae5' : THEME.navy,
                       color: callSent ? '#065f46' : '#fff',
                       border: 'none', borderRadius: 8,
                       padding: '6px 12px',
                       fontSize: 12, fontWeight: 600,
-                      cursor: callSent ? 'default' : 'pointer',
+                      cursor: callSent || callSending ? 'default' : 'pointer',
+                      opacity: callSending ? 0.7 : 1,
                       flexShrink: 0,
                     }}
                   >
-                    {callSent ? '✓ Notified' : 'Call me'}
+                    {callSent ? '✓ Notified' : callSending ? 'Notifying…' : 'Call me'}
                   </button>
                 </div>
 
@@ -610,15 +662,18 @@ export default function Menu() {
                   disabled={placing}
                   style={{
                     width: '100%', padding: 16,
-                    background: '#e67e22', color: '#fff',
+                    background: THEME.navy, color: '#fff',
                     border: 'none', borderRadius: 16,
                     fontSize: 16, fontWeight: 700,
                     cursor: placing ? 'default' : 'pointer',
                     opacity: placing ? 0.7 : 1,
-                    boxShadow: '0 4px 14px rgba(230,126,34,.35)',
+                    boxShadow: '0 4px 14px rgba(15,44,86,.35)',
                   }}
                 >
-                  {placing ? 'Placing order…' : `Place order · ${formatPrice(totalPrice)}`}
+                  {placing
+                    ? 'Placing order…'
+                    : <>Place order · <span style={{ color: THEME.gold }}>{formatPrice(totalPrice)}</span></>
+                  }
                 </button>
               </>
             ) : (
@@ -633,10 +688,10 @@ export default function Menu() {
                 }}>
                   ✅
                 </div>
-                <h2 style={{ fontSize: 22, fontWeight: 700, marginBottom: 8 }}>
+                <h2 style={{ fontSize: 22, fontWeight: 700, marginBottom: 8, color: THEME.navy }}>
                   Order received!
                 </h2>
-                <p style={{ fontSize: 14, color: '#6b6b6b', lineHeight: 1.6 }}>
+                <p style={{ fontSize: 14, color: THEME.muted, lineHeight: 1.6 }}>
                   Your food is being prepared. We'll bring it to {tableRef} shortly.
                 </p>
                 <p style={{ fontSize: 13, color: '#9ca3af', marginTop: 8 }}>
@@ -646,9 +701,9 @@ export default function Menu() {
                   onClick={() => { setSheetOpen(false); setOrderId(null) }}
                   style={{
                     marginTop: '1.5rem', width: '100%', padding: 14,
-                    background: '#f5f3ef', border: 'none',
+                    background: THEME.cream, border: 'none',
                     borderRadius: 12, fontSize: 14, fontWeight: 600,
-                    cursor: 'pointer', color: '#374151',
+                    cursor: 'pointer', color: THEME.navy,
                   }}
                 >
                   Back to menu
@@ -667,7 +722,7 @@ export default function Menu() {
 // Quantity +/− button style used in the cart sheet
 const qtyBtn = {
   width: 32, height: 32, borderRadius: '50%',
-  border: '1.5px solid #e5e7eb',
+  border: `1.5px solid ${THEME.divider}`,
   background: '#fff', cursor: 'pointer',
   display: 'flex', alignItems: 'center',
   justifyContent: 'center',

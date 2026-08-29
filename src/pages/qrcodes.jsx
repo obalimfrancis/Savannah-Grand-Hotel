@@ -54,6 +54,7 @@ function QRCard({ location, siteUrl }) {
 function QRContent() {
   const [siteUrl, setSiteUrl]   = useState(window.location.origin)
   const [libLoaded, setLibLoaded] = useState(false)
+  const [libError, setLibError] = useState(false)
 
   // Dynamically load the qrcode.js library once on mount
   useEffect(() => {
@@ -61,6 +62,7 @@ function QRContent() {
     const script = document.createElement('script')
     script.src = 'https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js'
     script.onload = () => setLibLoaded(true)
+    script.onerror = () => setLibError(true)
     document.head.appendChild(script)
   }, [])
 
@@ -135,8 +137,13 @@ function QRContent() {
           </button>
         </div>
 
-        {/* Loading state */}
-        {!libLoaded && (
+        {/* Loading / error state */}
+        {libError && (
+          <p style={{ color: '#991b1b', fontSize: 13 }}>
+            Couldn't load the QR code library. Check your internet connection and refresh the page.
+          </p>
+        )}
+        {!libLoaded && !libError && (
           <p style={{ color: '#6b6b6b', fontSize: 13 }}>Loading QR library…</p>
         )}
 

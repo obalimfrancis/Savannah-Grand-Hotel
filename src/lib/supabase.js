@@ -1,9 +1,19 @@
 import { createClient } from '@supabase/supabase-js'
 
+const SUPABASE_URL      = import.meta.env.VITE_SUPABASE_URL
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
+
+if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+  console.error(
+    'Missing Supabase config. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY ' +
+    'in a .env.local file (see .env.example) or in your Netlify site\'s environment variables.'
+  )
+}
+
 export const CONFIG = {
   HOTEL_NAME: 'Savanna Grand Hotel',
-  SUPABASE_URL: 'https://hzhuulmjfjtkwbbszerw.supabase.co',
-  SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh6aHV1bG1qZmp0a3diYnN6ZXJ3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU1MzEzNzksImV4cCI6MjEwMTEwNzM3OX0.6zbW2HO5nl1xOzIUNJ2iL2qi4Wl5n0h4_1E7x2exC8Q',
+  SUPABASE_URL,
+  SUPABASE_ANON_KEY,
   CURRENCY: 'UGX',
   PREP_TIME: '20–30 min',
   SITE_URL: typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173',
@@ -18,7 +28,13 @@ export const CONFIG = {
   ],
 }
 
-export const supabase = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY)
+// Fall back to a placeholder so createClient doesn't throw and crash the whole
+// app when env vars aren't set yet — real calls will just fail (and are
+// already handled with fallbacks/error states throughout the app).
+export const supabase = createClient(
+  CONFIG.SUPABASE_URL || 'https://placeholder.supabase.co',
+  CONFIG.SUPABASE_ANON_KEY || 'placeholder-anon-key'
+)
 
 export const formatPrice = (amount) =>
   CONFIG.CURRENCY + ' ' + Number(amount).toLocaleString()

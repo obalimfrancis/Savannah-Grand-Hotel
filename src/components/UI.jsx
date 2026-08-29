@@ -126,11 +126,11 @@ export function StatCard({ label, value, sub, color = '#1a3a2a' }) {
   )
 }
 
-export function Toast({ message, onDone }) {
+export function Toast({ message, urgent = false, onDone }) {
   useEffect(() => {
-    const timer = window.setTimeout(onDone, 1800)
+    const timer = window.setTimeout(onDone, urgent ? 6000 : 1800)
     return () => window.clearTimeout(timer)
-  }, [onDone])
+  }, [onDone, urgent])
 
   return (
     <div style={{
@@ -138,11 +138,12 @@ export function Toast({ message, onDone }) {
       bottom: 18,
       left: '50%',
       transform: 'translateX(-50%)',
-      background: '#1a3a2a',
+      background: urgent ? '#dc2626' : '#1a3a2a',
       color: '#fff',
-      padding: '10px 14px',
-      borderRadius: 999,
-      fontSize: 13,
+      padding: urgent ? '14px 20px' : '10px 14px',
+      borderRadius: urgent ? 14 : 999,
+      fontSize: urgent ? 15 : 13,
+      fontWeight: urgent ? 700 : 400,
       zIndex: 100,
       boxShadow: '0 8px 24px rgba(0,0,0,0.18)',
     }}>
