@@ -157,7 +157,7 @@ export default function Login() {
 }
 
 const inputStyle = {
-  width: '100%', padding: '8px 12px',
+  width: '100%', boxSizing: 'border-box', padding: '8px 12px',
   border: '1px solid rgba(0,0,0,.15)', borderRadius: 8,
   fontSize: 14, color: '#1c1c1c', outline: 'none',
 }
