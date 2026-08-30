@@ -4,21 +4,8 @@ import { useMenuItems } from '../hooks/useMenuItems'
 import { useCart } from '../context/CartContext'
 import { insertOrder, insertCallRequest } from '../lib/db'
 import { CONFIG, formatPrice } from '../lib/supabase'
+import { THEME } from '../lib/theme'
 import { Spinner, Toast } from '../components/UI'
-
-// ── Theme — lifted from the printed in-room dining menu ───────
-// (deep navy + gold, black type, understated small-caps tags)
-const THEME = {
-  navy:     '#0f2c56',
-  navyDeep: '#0a2040',
-  gold:     '#d6a445',
-  goldDeep: '#b8862c',
-  cream:    '#f8f7f3',
-  text:     '#1a1a1a',
-  muted:    '#6b7280',
-  divider:  '#e5e7eb',
-  tagBlue:  '#2f5fa8',
-}
 
 // ── Dietary / label tags — small-caps text joined by "·", the way
 // the printed menu marks "V · POPULAR" rather than colored pills ──

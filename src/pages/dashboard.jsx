@@ -3,6 +3,7 @@ import { useOrders } from '../hooks/useOrders'
 import { useCallRequests } from '../hooks/useCallRequests'
 import { updateOrderStatus, acknowledgeCallRequest } from '../lib/db'
 import { CONFIG, formatPrice, minutesAgo, isToday } from '../lib/supabase'
+import { THEME } from '../lib/theme'
 import { Topbar, RequireAuth, Spinner, Badge, StatCard, Toast } from '../components/UI'
 
 const STAGES     = ['new', 'preparing', 'ready', 'done']
@@ -229,7 +230,7 @@ function DashboardContent() {
   const filtered = filter === 'all' ? orders : orders.filter(o => o.status === filter)
 
   return (
-    <div style={{ background: '#f0ede6', minHeight: '100vh' }}>
+    <div style={{ background: THEME.cream, minHeight: '100vh' }}>
 
       <Topbar
         title={`${CONFIG.HOTEL_NAME} — Orders`}
@@ -264,17 +265,17 @@ function DashboardContent() {
         {/* Call requests — guests tapping "Request a call" on the menu */}
         {calls.length > 0 && (
           <div style={{
-            background: '#eff6ff', border: '1px solid #bfdbfe',
+            background: '#eef2f7', border: '1px solid #c7d2e3',
             borderRadius: 12, padding: '12px 14px', marginBottom: '1.25rem',
           }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#1e40af', marginBottom: 8 }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: THEME.navy, marginBottom: 8 }}>
               📞 {calls.length} call request{calls.length !== 1 ? 's' : ''} waiting
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {calls.map(call => (
                 <div key={call.id} style={{
                   display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                  fontSize: 13, color: '#1e3a8a',
+                  fontSize: 13, color: THEME.navyDeep,
                 }}>
                   <span>
                     {call.table_ref} · {minutesAgo(call.created_at) < 1 ? 'just now' : `${minutesAgo(call.created_at)} min ago`}
@@ -282,7 +283,7 @@ function DashboardContent() {
                   <button
                     onClick={() => handleAcknowledgeCall(call.id)}
                     style={{
-                      background: '#1d4ed8', color: '#fff', border: 'none',
+                      background: THEME.navy, color: '#fff', border: 'none',
                       borderRadius: 6, padding: '4px 10px',
                       fontSize: 12, fontWeight: 600, cursor: 'pointer',
                     }}
@@ -316,9 +317,9 @@ function DashboardContent() {
             <button key={f} onClick={() => setFilter(f)} style={{
               padding: '6px 14px', borderRadius: 20,
               fontSize: 13, fontWeight: 500, cursor: 'pointer',
-              background: filter === f ? '#1a3a2a' : '#fff',
-              color:      filter === f ? '#fff'    : '#6b6b6b',
-              border:    `1px solid ${filter === f ? '#1a3a2a' : 'rgba(0,0,0,.1)'}`,
+              background: filter === f ? THEME.navy : '#fff',
+              color:      filter === f ? '#fff'      : THEME.muted,
+              border:    `1px solid ${filter === f ? THEME.navy : 'rgba(0,0,0,.1)'}`,
             }}>
               {f === 'all' ? 'All orders' : f.charAt(0).toUpperCase() + f.slice(1)}
             </button>

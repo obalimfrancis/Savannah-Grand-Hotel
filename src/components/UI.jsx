@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { THEME } from '../lib/theme'
 
 export function Topbar({ title, subtitle, links = [] }) {
   const { session, signOut } = useAuth()
@@ -13,7 +14,7 @@ export function Topbar({ title, subtitle, links = [] }) {
 
   return (
     <header style={{
-      background: '#1a3a2a',
+      background: THEME.navy,
       color: '#fff',
       padding: '16px 1rem',
       display: 'flex',
@@ -108,7 +109,7 @@ export function Toggle({ checked, onChange, label }) {
   )
 }
 
-export function StatCard({ label, value, sub, color = '#1a3a2a' }) {
+export function StatCard({ label, value, sub, color = THEME.navy }) {
   return (
     <div style={{
       background: '#fff',
@@ -138,7 +139,7 @@ export function Toast({ message, urgent = false, onDone }) {
       bottom: 18,
       left: '50%',
       transform: 'translateX(-50%)',
-      background: urgent ? '#dc2626' : '#1a3a2a',
+      background: urgent ? '#dc2626' : THEME.navy,
       color: '#fff',
       padding: urgent ? '14px 20px' : '10px 14px',
       borderRadius: urgent ? 14 : 999,
@@ -195,8 +196,8 @@ export function ItemTags({ item }) {
       {tags.map(tag => (
         <span key={tag} style={{
           fontSize: 11,
-          color: '#1a3a2a',
-          background: '#eef6ef',
+          color: THEME.navy,
+          background: '#eef1f7',
           padding: '3px 7px',
           borderRadius: 999,
         }}>

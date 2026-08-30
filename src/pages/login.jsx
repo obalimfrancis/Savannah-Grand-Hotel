@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { CONFIG } from '../lib/supabase'
+import { THEME } from '../lib/theme'
 
 export default function Login() {
   const { session, signIn } = useAuth()
@@ -39,29 +40,30 @@ export default function Login() {
 
   return (
     <div style={{
-      minHeight: '100vh', background: '#1a3a2a',
+      minHeight: '100vh', background: THEME.navy,
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       padding: '1rem',
     }}>
       <div style={{
         background: '#fff', borderRadius: 20,
         padding: '2.5rem 2rem', width: '100%', maxWidth: 380,
+        borderTop: `4px solid ${THEME.gold}`,
       }}>
 
         {/* Hotel logo + title */}
         <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
           <div style={{
-            width: 56, height: 56, background: '#1a3a2a',
+            width: 56, height: 56, background: THEME.gold,
             borderRadius: 14, display: 'inline-flex',
             alignItems: 'center', justifyContent: 'center',
             fontSize: 26, marginBottom: 12,
           }}>
             🏨
           </div>
-          <h1 style={{ fontSize: 17, fontWeight: 700, marginBottom: 4 }}>
+          <h1 style={{ fontSize: 17, fontWeight: 700, marginBottom: 4, color: THEME.navy }}>
             {CONFIG.HOTEL_NAME}
           </h1>
-          <p style={{ fontSize: 13, color: '#6b6b6b' }}>
+          <p style={{ fontSize: 13, color: THEME.muted }}>
             Sign in to manage orders and menu
           </p>
         </div>
@@ -81,7 +83,7 @@ export default function Login() {
 
           {/* Email field */}
           <div style={{ marginBottom: '1rem' }}>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 500, color: '#6b6b6b', marginBottom: 4 }}>
+            <label style={{ display: 'block', fontSize: 13, fontWeight: 500, color: THEME.muted, marginBottom: 4 }}>
               Email address
             </label>
             <input
@@ -96,7 +98,7 @@ export default function Login() {
 
           {/* Password field with show/hide toggle */}
           <div style={{ marginBottom: '1.25rem' }}>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 500, color: '#6b6b6b', marginBottom: 4 }}>
+            <label style={{ display: 'block', fontSize: 13, fontWeight: 500, color: THEME.muted, marginBottom: 4 }}>
               Password
             </label>
             <div style={{ position: 'relative' }}>
@@ -115,7 +117,7 @@ export default function Login() {
                   position: 'absolute', right: 10, top: '50%',
                   transform: 'translateY(-50%)',
                   background: 'none', border: 'none',
-                  fontSize: 12, color: '#6b6b6b', cursor: 'pointer',
+                  fontSize: 12, color: THEME.muted, cursor: 'pointer',
                 }}
               >
                 {showPw ? 'Hide' : 'Show'}
@@ -129,7 +131,7 @@ export default function Login() {
             disabled={loading}
             style={{
               width: '100%', padding: 12,
-              background: '#1a3a2a', color: '#fff',
+              background: THEME.navy, color: '#fff',
               border: 'none', borderRadius: 10,
               fontSize: 15, fontWeight: 600,
               cursor: loading ? 'default' : 'pointer',
@@ -141,8 +143,8 @@ export default function Login() {
 
         </form>
 
-        <p style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: 12, color: '#6b6b6b' }}>
-          <a href="/menu" style={{ color: '#1a3a2a', textDecoration: 'none' }}>
+        <p style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: 12, color: THEME.muted }}>
+          <a href="/menu" style={{ color: THEME.navy, textDecoration: 'none', fontWeight: 600 }}>
             View guest menu
           </a>
           &nbsp;·&nbsp;

@@ -2,6 +2,7 @@ import { Fragment, useState } from 'react'
 import { useMenuItems } from '../hooks/useMenuItems'
 import { insertMenuItem, updateMenuItem, deleteMenuItem, seedMenuItems } from '../lib/db'
 import { CONFIG, formatPrice } from '../lib/supabase'
+import { THEME } from '../lib/theme'
 import { Topbar, RequireAuth, Spinner, Toggle, StatCard, Toast, ItemTags } from '../components/UI'
 
 // ── Reusable form for both adding and editing items ──────────
@@ -111,7 +112,7 @@ function ItemForm({ item, categories, onSave, onCancel, onDelete }) {
           Cancel
         </button>
         <button onClick={handleSave} disabled={saving} style={{
-          padding: '7px 14px', background: '#1a3a2a', color: '#fff',
+          padding: '7px 14px', background: THEME.navy, color: '#fff',
           border: 'none', borderRadius: 8, fontSize: 13, fontWeight: 500,
           cursor: saving ? 'default' : 'pointer', opacity: saving ? 0.6 : 1,
         }}>
@@ -206,7 +207,7 @@ function AdminContent() {
   if (loading) return <Spinner />
 
   return (
-    <div style={{ background: '#f0ede6', minHeight: '100vh' }}>
+    <div style={{ background: THEME.cream, minHeight: '100vh' }}>
 
       <Topbar
         title={`${CONFIG.HOTEL_NAME} — Admin`}
@@ -242,7 +243,7 @@ function AdminContent() {
             <button
               onClick={handleSeedDemoItems}
               style={{
-                background: '#f59e0b', color: '#fff', border: 'none',
+                background: THEME.gold, color: THEME.navyDeep, border: 'none',
                 borderRadius: 8, padding: '7px 14px',
                 fontSize: 13, fontWeight: 500, cursor: 'pointer',
               }}
@@ -252,7 +253,7 @@ function AdminContent() {
             <button
               onClick={() => { setAddingNew(true); setEditingId(null) }}
               style={{
-                background: '#1a3a2a', color: '#fff', border: 'none',
+                background: THEME.navy, color: '#fff', border: 'none',
                 borderRadius: 8, padding: '7px 14px',
                 fontSize: 13, fontWeight: 500, cursor: 'pointer',
               }}

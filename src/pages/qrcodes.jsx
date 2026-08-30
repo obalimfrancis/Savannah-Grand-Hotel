@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { CONFIG } from '../lib/supabase'
+import { THEME } from '../lib/theme'
 import { Topbar, RequireAuth } from '../components/UI'
 
 // Location groups — each section gets its own heading on the print sheet
@@ -23,7 +24,7 @@ function QRCard({ location, siteUrl }) {
     window.QRCode.toCanvas(canvasRef.current, url, {
       width: 150,
       margin: 1,
-      color: { dark: '#1a3a2a', light: '#ffffff' },
+      color: { dark: THEME.navy, light: '#ffffff' },
     }).catch(console.error)
   }, [url])
 
@@ -37,7 +38,7 @@ function QRCard({ location, siteUrl }) {
       {/* QR code rendered here by the library */}
       <canvas ref={canvasRef} />
 
-      <div style={{ fontSize: 13, fontWeight: 700, color: '#1a3a2a' }}>
+      <div style={{ fontSize: 13, fontWeight: 700, color: THEME.navy }}>
         {location}
       </div>
       <div style={{ fontSize: 10, color: '#6b6b6b' }}>
@@ -67,7 +68,7 @@ function QRContent() {
   }, [])
 
   return (
-    <div style={{ background: '#f0ede6', minHeight: '100vh' }}>
+    <div style={{ background: THEME.cream, minHeight: '100vh' }}>
 
       <Topbar
         title={`${CONFIG.HOTEL_NAME} — QR Codes`}
@@ -118,7 +119,7 @@ function QRContent() {
           <button
             onClick={() => setSiteUrl(s => s)} // triggers re-render so cards refresh
             style={{
-              background: '#1a3a2a', color: '#fff', border: 'none',
+              background: THEME.navy, color: '#fff', border: 'none',
               borderRadius: 8, padding: '7px 16px',
               fontSize: 13, fontWeight: 500, cursor: 'pointer',
             }}
