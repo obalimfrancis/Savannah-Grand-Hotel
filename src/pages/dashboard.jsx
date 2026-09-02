@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { useOrders } from '../hooks/useOrders'
 import { useCallRequests } from '../hooks/useCallRequests'
 import { updateOrderStatus, acknowledgeCallRequest } from '../lib/db'
@@ -93,40 +93,29 @@ function DashboardContent() {
   const [filter, setFilter]   = useState('all')
   const [toast, setToast]     = useState(null)
   const [soundOn, setSoundOn] = useState(true)
-  const audioCtxRef = useRef(null)
 
-  function getAudioContext() {
-    if (!('AudioContext' in window)) return null
-    if (!audioCtxRef.current) audioCtxRef.current = new AudioContext()
-    return audioCtxRef.current
+  function speakAlert(text) {
+    if (!('speechSynthesis' in window)) return
+    // Cancel anything still queued so back-to-back alerts don't stack up
+    // and read out of order.
+    window.speechSynthesis.cancel()
+    const utterance = new SpeechSynthesisUtterance(text)
+    utterance.rate = 1
+    utterance.pitch = 1
+    utterance.volume = 1
+    window.speechSynthesis.speak(utterance)
   }
 
-  function playAlertBeep(frequency = 880) {
-    const ctx = getAudioContext()
-    if (!ctx) return
-    const ring = () => {
-      // Two short beeps — easier to notice than one, and distinct
-      // from the single confirmation-style beeps elsewhere.
-      ;[0, 0.22].forEach(offset => {
-        const osc  = ctx.createOscillator()
-        const gain = ctx.createGain()
-        osc.connect(gain); gain.connect(ctx.destination)
-        osc.frequency.value = frequency
-        gain.gain.value = 0.15
-        osc.start(ctx.currentTime + offset)
-        osc.stop(ctx.currentTime + offset + 0.15)
-      })
-    }
-    // Browsers suspend AudioContexts created/left idle without a user
-    // gesture — resume before every play so the beep isn't silently dropped.
-    if (ctx.state === 'suspended') ctx.resume().then(ring).catch(() => {})
-    else ring()
-  }
-
-  // Unlock audio on the first click/keypress anywhere on the page —
-  // required by browser autoplay policy before any sound can play.
+  // Speak a silent utterance on the first click/keypress anywhere on the
+  // page — some browsers (Chrome especially) suppress speechSynthesis
+  // entirely until the page has had a real user gesture.
   useEffect(() => {
-    const unlock = () => getAudioContext()?.resume().catch(() => {})
+    const unlock = () => {
+      if (!('speechSynthesis' in window)) return
+      const warmup = new SpeechSynthesisUtterance(' ')
+      warmup.volume = 0
+      window.speechSynthesis.speak(warmup)
+    }
     document.addEventListener('pointerdown', unlock)
     document.addEventListener('keydown', unlock)
     return () => {
@@ -136,13 +125,13 @@ function DashboardContent() {
   }, [])
 
   // Shared alert path for anything the front desk needs to notice right
-  // away (new orders, call requests): a loud toast, a beep, a flashing
-  // tab title, and — if permitted and the tab isn't focused — a desktop
-  // notification, so staff notice even if they're looking away.
-  function fireFrontDeskAlert(message, { frequency = 880, notifTitle = CONFIG.HOTEL_NAME } = {}) {
+  // away (new orders, call requests): a loud toast, a spoken announcement,
+  // a flashing tab title, and — if permitted and the tab isn't focused —
+  // a desktop notification, so staff notice even if they're looking away.
+  function fireFrontDeskAlert(message, { speech, notifTitle = CONFIG.HOTEL_NAME } = {}) {
     setToast({ message, urgent: true })
 
-    if (soundOn) playAlertBeep(frequency)
+    if (soundOn && speech) speakAlert(speech)
 
     if (soundOn && document.hidden && 'Notification' in window && Notification.permission === 'granted') {
       try {
@@ -172,18 +161,18 @@ function DashboardContent() {
     if (!newOrderAlert) return
     fireFrontDeskAlert(
       `New order #${newOrderAlert.id} from ${newOrderAlert.table_ref}!`,
-      { frequency: 880, notifTitle: `🔔 New order — ${CONFIG.HOTEL_NAME}` }
+      { speech: 'New order received', notifTitle: `🔔 New order — ${CONFIG.HOTEL_NAME}` }
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [newOrderAlert])
 
-  // Guest requested a call — same alert path, a lower/distinct tone so
+  // Guest requested a call — same alert path, a distinct phrase so
   // staff can tell the two apart without looking at the screen.
   useEffect(() => {
     if (!newCallAlert) return
     fireFrontDeskAlert(
       `📞 ${newCallAlert.table_ref} requested a call!`,
-      { frequency: 587, notifTitle: `📞 Call request — ${CONFIG.HOTEL_NAME}` }
+      { speech: 'New call request received', notifTitle: `📞 Call request — ${CONFIG.HOTEL_NAME}` }
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [newCallAlert])
