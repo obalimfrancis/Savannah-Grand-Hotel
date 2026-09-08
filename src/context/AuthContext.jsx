@@ -11,11 +11,19 @@ import { supabase } from '../lib/supabase'
 //   - Who is signed in?           → session.user.email
 //   - Is the session still loading? → session === undefined
 //
+// Also exposes `role`, read from the user's app_metadata (set by a
+// manager directly in Supabase, never editable by the user themselves —
+// unlike user_metadata, which the signed-in user could rewrite via the
+// SDK on their own). Accounts with no role set default to 'manager' so
+// existing staff logins keep full access until explicitly restricted.
+//   - 'manager' → dashboard, menu admin, QR codes
+//   - 'kitchen' → dashboard only
+//
 // Used by:
 //   - Login.jsx      — calls signIn(), reads session to redirect
 //   - Dashboard.jsx  — RequireAuth reads session to guard the page
-//   - Admin.jsx      — RequireAuth reads session to guard the page
-//   - QRCodes.jsx    — RequireAuth reads session to guard the page
+//   - Admin.jsx      — RequireAuth restricts the page to managers
+//   - QRCodes.jsx    — RequireAuth restricts the page to managers
 //   - UI.jsx         — Topbar reads session to show email + sign out
 // ============================================================
 
@@ -87,9 +95,13 @@ export function AuthProvider({ children }) {
   }
   // Clears the session — onAuthStateChange above sets session to null
 
+  // Defaults to 'manager' so accounts created before roles existed
+  // (or created without setting one) keep the full access they already had.
+  const role = session?.user?.app_metadata?.role || 'manager'
+
   // ── Render ───────────────────────────────────────────────
   return (
-    <AuthContext.Provider value={{ session, signIn, signOut }}>
+    <AuthContext.Provider value={{ session, role, signIn, signOut }}>
       {children}
     </AuthContext.Provider>
   )

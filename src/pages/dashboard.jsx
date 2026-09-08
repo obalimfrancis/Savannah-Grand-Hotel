@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useOrders } from '../hooks/useOrders'
 import { useCallRequests } from '../hooks/useCallRequests'
+import { useAuth } from '../context/AuthContext'
 import { updateOrderStatus, acknowledgeCallRequest } from '../lib/db'
 import { CONFIG, formatPrice, minutesAgo, isToday } from '../lib/supabase'
 import { THEME } from '../lib/theme'
@@ -88,6 +89,7 @@ function OrderCard({ order, onAdvance }) {
 
 // ── Dashboard content (rendered inside RequireAuth) ──────────
 function DashboardContent() {
+  const { role } = useAuth()
   const { orders, loading, error, newOrderAlert, refresh } = useOrders()
   const { calls, newCallAlert, refresh: refreshCalls } = useCallRequests()
   const [filter, setFilter]   = useState('all')
@@ -232,10 +234,10 @@ function DashboardContent() {
             Live updates
           </>
         }
-        links={[
+        links={role === 'manager' ? [
           { label: 'Menu admin', href: '/admin' },
           { label: 'QR codes',  href: '/qrcodes' },
-        ]}
+        ] : []}
       />
 
       <div style={{ padding: '1.25rem', maxWidth: 1200, margin: '0 auto' }}>

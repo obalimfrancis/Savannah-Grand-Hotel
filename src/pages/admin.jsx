@@ -382,7 +382,7 @@ function AdminContent() {
 // ── Default export wraps content in the auth guard ───────────
 export default function Admin() {
   return (
-    <RequireAuth>
+    <RequireAuth roles={['manager']}>
       <AdminContent />
     </RequireAuth>
   )

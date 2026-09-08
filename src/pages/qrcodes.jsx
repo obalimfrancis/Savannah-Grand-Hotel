@@ -196,7 +196,7 @@ function QRContent() {
 // ── Default export wraps content in the auth guard ───────────
 export default function QRCodes() {
   return (
-    <RequireAuth>
+    <RequireAuth roles={['manager']}>
       <QRContent />
     </RequireAuth>
   )

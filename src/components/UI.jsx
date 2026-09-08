@@ -63,8 +63,10 @@ export function Topbar({ title, subtitle, links = [] }) {
   )
 }
 
-export function RequireAuth({ children }) {
-  const { session } = useAuth()
+// Pass roles={['manager']} to restrict a page to specific roles.
+// Omit it (as Dashboard.jsx does) to allow any signed-in staff member.
+export function RequireAuth({ children, roles }) {
+  const { session, role } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -77,6 +79,24 @@ export function RequireAuth({ children }) {
 
   if (session === undefined) return <Spinner />
   if (!session) return null
+
+  if (roles && !roles.includes(role)) {
+    return (
+      <div style={{
+        minHeight: '60vh', display: 'flex', flexDirection: 'column',
+        alignItems: 'center', justifyContent: 'center', gap: 8,
+        padding: '2rem', textAlign: 'center',
+      }}>
+        <div style={{ fontSize: 15, fontWeight: 700 }}>You don't have access to this page</div>
+        <p style={{ fontSize: 13, color: '#6b6b6b', maxWidth: 320 }}>
+          This area is restricted to managers. Ask a manager if you need access.
+        </p>
+        <a href="/dashboard" style={{ fontSize: 13, color: THEME.navy, fontWeight: 600 }}>
+          ← Back to dashboard
+        </a>
+      </div>
+    )
+  }
 
   return children
 }
